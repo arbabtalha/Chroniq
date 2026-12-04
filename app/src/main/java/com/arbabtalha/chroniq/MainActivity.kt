@@ -57,6 +57,7 @@ fun ChroniqHomeScreen() {
     val repo = remember { TaskRepository(context) }
     var tasks by remember { mutableStateOf(repo.getAll()) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<ScheduledTask?>(null) }
     var showPermissions by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -154,6 +155,7 @@ fun ChroniqHomeScreen() {
                 items(tasks, key = { it.id }) { task ->
                     TaskCard(
                         task = task,
+                        onClick = { editingTask = task },
                         onToggle = { enabled ->
                             val updated = task.copy(enabled = enabled)
                             repo.upsert(updated)
@@ -172,14 +174,19 @@ fun ChroniqHomeScreen() {
         }
     }
 
-    if (showAddDialog) {
+    if (showAddDialog || editingTask != null) {
         AddTaskDialog(
-            onDismiss = { showAddDialog = false },
-            onSave = { newTask ->
-                repo.upsert(newTask)
-                TaskScheduler.schedule(context, newTask)
+            existingTask = editingTask,
+            onDismiss = {
+                showAddDialog = false
+                editingTask = null
+            },
+            onSave = { savedTask ->
+                repo.upsert(savedTask)
+                TaskScheduler.schedule(context, savedTask)
                 tasks = repo.getAll()
                 showAddDialog = false
+                editingTask = null
             }
         )
     }
@@ -202,6 +209,7 @@ private fun formatTime12h(hour24: Int, minute: Int): String {
 @Composable
 private fun TaskCard(
     task: ScheduledTask,
+    onClick: () -> Unit,
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
@@ -231,7 +239,9 @@ private fun TaskCard(
         color = ChroniqTokens.Surface,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, ChroniqTokens.Border),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
     ) {
         Row(
             modifier = Modifier
@@ -269,8 +279,13 @@ private fun TaskCard(
                     fontSize = 13.sp
                 )
                 if (task.phoneNumber.isNotBlank()) {
+                    val simLabel = when (task.simSlot) {
+                        1 -> " • SIM 1"
+                        2 -> " • SIM 2"
+                        else -> ""
+                    }
                     Text(
-                        text = task.phoneNumber,
+                        text = "${task.phoneNumber}$simLabel",
                         color = ChroniqTokens.TextSecondary,
                         fontSize = 12.sp
                     )
@@ -308,31 +323,33 @@ private fun TaskCard(
 
 @Composable
 private fun AddTaskDialog(
+    existingTask: ScheduledTask? = null,
     onDismiss: () -> Unit,
     onSave: (ScheduledTask) -> Unit
 ) {
     val context = LocalContext.current
     val now = remember { Calendar.getInstance() }
 
-    var selectedType by remember { mutableStateOf(TaskType.FLASHLIGHT) }
-    var title by remember { mutableStateOf("") }
-    var year by remember { mutableIntStateOf(now.get(Calendar.YEAR)) }
-    var month by remember { mutableIntStateOf(now.get(Calendar.MONTH)) }
-    var day by remember { mutableIntStateOf(now.get(Calendar.DAY_OF_MONTH)) }
-    var startHour by remember { mutableIntStateOf(now.get(Calendar.HOUR_OF_DAY)) }
-    var startMinute by remember { mutableIntStateOf((now.get(Calendar.MINUTE) + 2) % 60) }
-    var endHour by remember { mutableIntStateOf(now.get(Calendar.HOUR_OF_DAY)) }
-    var endMinute by remember { mutableIntStateOf((now.get(Calendar.MINUTE) + 12) % 60) }
-    var repeatDaily by remember { mutableStateOf(false) }
-    var phoneNumber by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf(existingTask?.type ?: TaskType.FLASHLIGHT) }
+    var title by remember { mutableStateOf(existingTask?.title ?: "") }
+    var year by remember { mutableIntStateOf(existingTask?.year ?: now.get(Calendar.YEAR)) }
+    var month by remember { mutableIntStateOf(existingTask?.month ?: now.get(Calendar.MONTH)) }
+    var day by remember { mutableIntStateOf(existingTask?.dayOfMonth ?: now.get(Calendar.DAY_OF_MONTH)) }
+    var startHour by remember { mutableIntStateOf(existingTask?.startHour ?: now.get(Calendar.HOUR_OF_DAY)) }
+    var startMinute by remember { mutableIntStateOf(existingTask?.startMinute ?: ((now.get(Calendar.MINUTE) + 2) % 60)) }
+    var endHour by remember { mutableIntStateOf(existingTask?.endHour ?: now.get(Calendar.HOUR_OF_DAY)) }
+    var endMinute by remember { mutableIntStateOf(existingTask?.endMinute ?: ((now.get(Calendar.MINUTE) + 12) % 60)) }
+    var repeatDaily by remember { mutableStateOf(existingTask?.repeatDaily ?: false) }
+    var phoneNumber by remember { mutableStateOf(existingTask?.phoneNumber ?: "") }
+    var message by remember { mutableStateOf(existingTask?.message ?: "") }
+    var simSlot by remember { mutableIntStateOf(existingTask?.simSlot ?: 0) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = ChroniqTokens.Surface,
         title = {
             Text(
-                text = "New Schedule",
+                text = if (existingTask == null) "New Schedule" else "Edit Schedule",
                 color = ChroniqTokens.TextPrimary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 18.sp
@@ -442,6 +459,25 @@ private fun AddTaskDialog(
                     )
                 }
 
+                if (selectedType == TaskType.SMS || selectedType == TaskType.CALL) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(0 to "Default", 1 to "SIM 1", 2 to "SIM 2").forEach { (slot, label) ->
+                            FilterChip(
+                                selected = simSlot == slot,
+                                onClick = { simSlot = slot },
+                                label = { Text(label, fontSize = 12.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ChroniqTokens.Accent,
+                                    selectedLabelColor = ChroniqTokens.Background
+                                )
+                            )
+                        }
+                    }
+                }
+
                 if (selectedType == TaskType.SMS || selectedType == TaskType.WHATSAPP || selectedType == TaskType.NOTIFICATION) {
                     OutlinedTextField(
                         value = message,
@@ -457,6 +493,7 @@ private fun AddTaskDialog(
             Button(
                 onClick = {
                     val task = ScheduledTask(
+                        id = existingTask?.id ?: java.util.UUID.randomUUID().toString(),
                         type = selectedType,
                         title = title.trim().ifBlank { selectedType.label },
                         year = year,
@@ -468,13 +505,15 @@ private fun AddTaskDialog(
                         endMinute = if (selectedType == TaskType.FLASHLIGHT) endMinute else null,
                         repeatDaily = repeatDaily,
                         phoneNumber = phoneNumber.trim(),
-                        message = message.trim()
+                        message = message.trim(),
+                        simSlot = if (selectedType == TaskType.SMS || selectedType == TaskType.CALL) simSlot else 0,
+                        enabled = existingTask?.enabled ?: true
                     )
                     onSave(task)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = ChroniqTokens.Accent)
             ) {
-                Text("Schedule", color = ChroniqTokens.Background)
+                Text(if (existingTask == null) "Schedule" else "Save", color = ChroniqTokens.Background)
             }
         },
         dismissButton = {

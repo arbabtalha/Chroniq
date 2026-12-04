@@ -30,6 +30,7 @@ class TaskRepository(context: Context) {
                     repeatDaily = obj.optBoolean("repeatDaily", false),
                     phoneNumber = obj.optString("phoneNumber", ""),
                     message = obj.optString("message", ""),
+                    simSlot = obj.optInt("simSlot", 0),
                     enabled = obj.optBoolean("enabled", true),
                     lastRunStatus = obj.optString("lastRunStatus", "")
                 )
@@ -55,6 +56,7 @@ class TaskRepository(context: Context) {
                 put("repeatDaily", t.repeatDaily)
                 put("phoneNumber", t.phoneNumber)
                 put("message", t.message)
+                put("simSlot", t.simSlot)
                 put("enabled", t.enabled)
                 put("lastRunStatus", t.lastRunStatus)
             }

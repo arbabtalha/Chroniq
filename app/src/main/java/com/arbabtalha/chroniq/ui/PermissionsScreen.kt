@@ -47,6 +47,9 @@ fun PermissionsDialog(onDismiss: () -> Unit) {
     val callGranted = remember(refreshTick) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
     }
+    val phoneStateGranted = remember(refreshTick) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+    }
     val notifGranted = remember(refreshTick) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -94,6 +97,11 @@ fun PermissionsDialog(onDismiss: () -> Unit) {
                 item {
                     PermissionRow("Phone Calls", callGranted) {
                         permissionLauncher.launch(Manifest.permission.CALL_PHONE)
+                    }
+                }
+                item {
+                    PermissionRow("SIM Selection (SIM 1 / SIM 2)", phoneStateGranted) {
+                        permissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
                     }
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

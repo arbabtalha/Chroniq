@@ -12,7 +12,9 @@ import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
+import android.telecom.TelecomManager
 import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.arbabtalha.chroniq.R
@@ -81,11 +83,21 @@ class AutomationService : Service() {
                     return
                 }
                 try {
-                    val smsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        getSystemService(SmsManager::class.java)
+                    val subId = getSubscriptionIdForSlot(task.simSlot)
+                    val smsManager = if (subId != null) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            getSystemService(SmsManager::class.java).createForSubscriptionId(subId)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            SmsManager.getSmsManagerForSubscriptionId(subId)
+                        }
                     } else {
-                        @Suppress("DEPRECATION")
-                        SmsManager.getDefault()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            getSystemService(SmsManager::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            SmsManager.getDefault()
+                        }
                     }
                     smsManager.sendTextMessage(task.phoneNumber, null, task.message, null, null)
                     repo.updateStatus(task.id, "SMS sent")
@@ -105,6 +117,16 @@ class AutomationService : Service() {
                     val callIntent = Intent(Intent.ACTION_CALL).apply {
                         data = Uri.parse("tel:${task.phoneNumber}")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        if (task.simSlot in 1..2 &&
+                            ContextCompat.checkSelfPermission(this@AutomationService, Manifest.permission.READ_PHONE_STATE)
+                            == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            val tm = getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+                            val accounts = tm.callCapablePhoneAccounts
+                            accounts.getOrNull(task.simSlot - 1)?.let { handle ->
+                                putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, handle)
+                            }
+                        }
                     }
                     startActivity(callIntent)
                     repo.updateStatus(task.id, "Call placed")
@@ -132,6 +154,23 @@ class AutomationService : Service() {
                 postAlertNotification(task.title, task.message.ifBlank { "Scheduled reminder" })
                 repo.updateStatus(task.id, "Notified")
             }
+        }
+    }
+
+    private fun getSubscriptionIdForSlot(simSlot: Int): Int? {
+        if (simSlot !in 1..2) return null
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
+        return try {
+            val sm = getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE) as SubscriptionManager
+            @Suppress("DEPRECATION")
+            val list = sm.activeSubscriptionInfoList?.sortedBy { it.simSlotIndex } ?: return null
+            list.getOrNull(simSlot - 1)?.subscriptionId
+        } catch (e: Exception) {
+            null
         }
     }
 

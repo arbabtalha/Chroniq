@@ -24,6 +24,7 @@ data class ScheduledTask(
     val repeatDaily: Boolean = false,
     val phoneNumber: String = "",
     val message: String = "",
+    val simSlot: Int = 0, // 0 = Default, 1 = SIM 1, 2 = SIM 2
     val enabled: Boolean = true,
     val lastRunStatus: String = ""
 )
