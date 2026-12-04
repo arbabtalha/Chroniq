@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Chroniq</string>
+    <string name="accessibility_service_label">Chroniq WhatsApp Auto-Send</string>
+    <string name="accessibility_service_description">Automatically taps Send in WhatsApp when a scheduled Chroniq message opens.</string>
+</resources>
