@@ -51,7 +51,12 @@ class AutomationService : Service() {
             val task = repo.getAll().firstOrNull { it.id == taskId }
             if (task != null) {
                 executeTask(repo, task, isStop)
-                if (task.repeatDaily) {
+                val shouldRescheduleDaily = task.repeatDaily && (
+                    task.type != TaskType.FLASHLIGHT ||
+                        task.endHour == null ||
+                        isStop
+                    )
+                if (shouldRescheduleDaily) {
                     TaskScheduler.schedule(this, task)
                 }
             }
