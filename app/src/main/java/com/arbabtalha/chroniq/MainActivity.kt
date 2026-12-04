@@ -189,6 +189,16 @@ fun ChroniqHomeScreen() {
     }
 }
 
+private fun formatTime12h(hour24: Int, minute: Int): String {
+    val amPm = if (hour24 < 12) "AM" else "PM"
+    val hour12 = when {
+        hour24 == 0 -> 12
+        hour24 > 12 -> hour24 - 12
+        else -> hour24
+    }
+    return String.format(Locale.US, "%d:%02d %s", hour12, minute, amPm)
+}
+
 @Composable
 private fun TaskCard(
     task: ScheduledTask,
@@ -204,9 +214,10 @@ private fun TaskCard(
     }
 
     val timeText = buildString {
-        append(String.format(Locale.US, "%02d:%02d", task.startHour, task.startMinute))
+        append(formatTime12h(task.startHour, task.startMinute))
         if (task.type == TaskType.FLASHLIGHT && task.endHour != null && task.endMinute != null) {
-            append(String.format(Locale.US, " – %02d:%02d", task.endHour, task.endMinute))
+            append(" – ")
+            append(formatTime12h(task.endHour, task.endMinute))
         }
     }
 
@@ -382,12 +393,12 @@ private fun AddTaskDialog(
                         onClick = {
                             TimePickerDialog(context, { _, h, m ->
                                 startHour = h; startMinute = m
-                            }, startHour, startMinute, true).show()
+                            }, startHour, startMinute, false).show()
                         },
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = String.format(Locale.US, "Start %02d:%02d", startHour, startMinute),
+                            text = "Start ${formatTime12h(startHour, startMinute)}",
                             fontSize = 12.sp
                         )
                     }
@@ -398,12 +409,12 @@ private fun AddTaskDialog(
                         onClick = {
                             TimePickerDialog(context, { _, h, m ->
                                 endHour = h; endMinute = m
-                            }, endHour, endMinute, true).show()
+                            }, endHour, endMinute, false).show()
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = String.format(Locale.US, "Turn Off At %02d:%02d", endHour, endMinute),
+                            text = "Off ${formatTime12h(endHour, endMinute)}",
                             fontSize = 12.sp
                         )
                     }

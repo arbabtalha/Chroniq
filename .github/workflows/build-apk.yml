@@ -3,7 +3,7 @@ name: Build Chroniq APK
 on:
   push:
     branches:
-      - arena/71b2af94-chroniq
+      - "arena/**"
       - main
   workflow_dispatch:
 
